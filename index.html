@@ -1,0 +1,775 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3F5232">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Wedstrijdwijzer</title>
+<style>
+  :root{
+    --groen:#3F5232; --groen-donker:#2B3A22; --groen-licht:#E4EAD6; --groen-zacht:#EEF1E6;
+    --grond:#F4F1EA; --kaart:#FFFFFF; --tekst:#24291F; --grijs:#5E6656; --lijn:#ECE8DE; --rand:#CFC9BA;
+    --rood:#F4C7C3; --rood-tekst:#7A2318; --kopje:#D9E0CF;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--grond);color:var(--tekst);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;font-size:15px;line-height:1.4}
+  .wrap{max-width:760px;margin:0 auto}
+  header{background:var(--groen);color:var(--grond);padding:18px 18px 0;padding-top:calc(18px + env(safe-area-inset-top));position:sticky;top:0;z-index:5}
+  header h1{margin:0;font-size:21px}
+  header .sub{margin:2px 0 0;font-size:13px;color:var(--kopje)}
+  nav{display:flex;gap:16px;margin-top:12px;overflow-x:auto}
+  nav button{background:none;border:0;color:var(--kopje);font:inherit;font-size:14px;padding:10px 0;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+  nav button.actief{color:#fff;font-weight:600;border-bottom-color:#C9D6A8}
+  main{padding:16px;display:flex;flex-direction:column;gap:14px;padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+  .kaart{background:var(--kaart);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+  .kaart h2{margin:0;font-size:15px}
+  .uitleg{margin:0;font-size:12px;color:var(--grijs)}
+  .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .stat{background:var(--kaart);border-radius:12px;padding:12px;display:flex;flex-direction:column}
+  .stat b{font-size:22px}
+  .stat span{font-size:12px;color:var(--grijs)}
+  .stat.rood{background:var(--rood)} .stat.rood b,.stat.rood span{color:var(--rood-tekst)}
+  .rij{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;padding-top:8px;border-top:1px solid var(--lijn)}
+  .rij:first-of-type{border-top:0}
+  .klein{font-size:12px;color:var(--grijs)}
+  .rood-t{color:var(--rood-tekst);font-weight:600}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{background:var(--groen-zacht);border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;align-items:center;min-width:62px}
+  .chip span{font-size:11px;color:var(--grijs);white-space:nowrap}
+  .chip b{font-size:15px}
+  .chip.laag{background:var(--rood)} .chip.laag span,.chip.laag b{color:var(--rood-tekst)}
+  .tag{background:var(--groen-licht);border-radius:8px;padding:6px 10px;font-size:13px}
+  .disc{display:flex;flex-direction:column;gap:6px}
+  .disc>span{font-size:13px;font-weight:600}
+  .kop{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .kop h2,.kop h3{margin:0;font-size:16px}
+  .segment{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#E4E0D5;border-radius:10px;padding:4px;gap:4px}
+  .segment button{font:inherit;font-size:14px;border:0;background:transparent;padding:10px;border-radius:8px;color:var(--tekst);cursor:pointer}
+  .segment button.actief{background:#fff;font-weight:600}
+  label.veld{display:flex;flex-direction:column;gap:4px;font-size:13px;flex:1;min-width:140px}
+  label.veld>span{color:var(--grijs)}
+  select,input,textarea{font:inherit;font-size:16px;padding:10px;border-radius:8px;border:1px solid var(--rand);background:#fff;color:var(--tekst)}
+  textarea{resize:vertical;min-height:80px}
+  .filters{display:flex;gap:8px;flex-wrap:wrap}
+  .knop{font:inherit;font-size:15px;font-weight:600;background:var(--groen);color:#fff;border:0;border-radius:10px;padding:13px;cursor:pointer}
+  .knop.licht{background:var(--groen-licht);color:var(--tekst);font-weight:500}
+  .knop.klein{font-size:13px;padding:9px 12px}
+  .melding{font-size:13px;color:var(--groen);margin:0}
+  .melding.fout{color:var(--rood-tekst)}
+  .weetjes{background:var(--groen-licht)}
+  .weetjes p{margin:0;font-size:14px}
+  .leeg{color:var(--grijs);font-size:14px;margin:0}
+  .vet{font-weight:700}
+  .groeprij{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--lijn);font-size:14px}
+  .groeprij select{font-size:14px;padding:8px}
+  .knoppen{display:flex;gap:8px;flex-wrap:wrap}
+  .verborgen{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Wedstrijdwijzer</h1>
+    <p class="sub" id="subtitel">Nog niets geplakt</p>
+    <nav id="tabs">
+      <button data-tab="overzicht" class="actief">Overzicht</button>
+      <button data-tab="uitslagen">Uitslagen</button>
+      <button data-tab="fokbonus">Fokbonus</button>
+      <button data-tab="plakken">Plakken</button>
+      <button data-tab="instellingen" aria-label="Instellingen" title="Instellingen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-4px"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    </nav>
+  </header>
+  <main id="inhoud"></main>
+</div>
+
+<script>
+'use strict';
+/* ============================================================
+   Wedstrijdwijzer – Horse Nation
+   Versie 2026-12-18a
+   ============================================================ */
+const VERSIE = '2026-12-18b';
+
+// Vul hier de App key van je Dropbox-app in (zie README). Spelers kunnen hem ook bij Instellingen invullen.
+const DROPBOX_APP_KEY = '';
+const DROPBOX_BESTAND = '/wedstrijdwijzer.json';
+const OPSLAG = 'wedstrijdwijzer-v1';
+
+/* ---------- Spelregels (uit de wedstrijduitleg van Horse Nation) ---------- */
+const DISC = {
+  'Reining':          {code:'R',  kort:'R',  richting:'W', niveaus:['L5','L4','L3','L2','L1'], laag:[0,10]},
+  'Trail':            {code:'T',  kort:'T',  richting:'W', niveaus:['L5','L4','L3','L2','L1'], laag:[0,10]},
+  'Western Pleasure': {code:'P',  kort:'WP', richting:'W', niveaus:['L5','L4','L3','L2','L1'], laag:[0,10]},
+  'Dressuur':         {code:'D',  kort:'D',  richting:'E', niveaus:['BB','B','L1','L2','M1','M2','Z1','Z2','ZZ-Licht','ZZ-Zwaar'], laag:[0,1]},
+  'Springen':         {code:'S',  kort:'S',  richting:'E', niveaus:['B','L','M','Z','ZZ'], laag:[0,1]},
+  'Cross-Country':    {code:'XC', kort:'XC', richting:'E', niveaus:['B-intro','B','L','M','Z'], laag:[0,1]},
+};
+const CODE_NAAR_DISC = {R:'Reining',T:'Trail',P:'Western Pleasure',WP:'Western Pleasure',D:'Dressuur',S:'Springen',XC:'Cross-Country'};
+const PROMOTIE = {W:100, E:10};        // handmatig promoveren vanaf
+const AUTO_PROMOTIE = {W:300, E:30};   // automatisch promoveren bij
+const STANDAARD_GEM = {W:20, E:2};     // als er nog geen uitslagen zijn
+const MAX_PER_DAG = 4;
+const PERIODES = {'24u':['Laatste 24 uur',24],'3d':['Laatste 3 dagen',72],'7d':['Laatste 7 dagen',168],'alles':['Alles',null]};
+const DOELEN = {western:'Western fokbonus', engels:'Engels fokbonus', team:'Wedstrijdteam', geen:'Niet meetellen'};
+
+/* ---------- Opslag ---------- */
+function leegData(){
+  return {
+    races:{}, stal:null, laatsteUitslagenPlak:null,
+    instellingen:{groepDoelen:{}, perDag:3, periode:'24u', weergave:'paard', discipline:'Reining', groepFilter:'alle',
+      doelEngels:{Dressuur:'M1', Springen:'ZZ', 'Cross-Country':'Z'}, stalnamen:[], geenStalnaam:[], appKey:'', bijgewerkt:0},
+    bijgewerkt:0
+  };
+}
+let data = laad();
+let tab = 'overzicht';
+
+function laad(){
+  try{
+    const ruw = localStorage.getItem(OPSLAG);
+    if(!ruw) return leegData();
+    const d = JSON.parse(ruw);
+    const basis = leegData();
+    return {...basis, ...d, instellingen:{...basis.instellingen, ...(d.instellingen||{}), doelEngels:{...basis.instellingen.doelEngels, ...((d.instellingen||{}).doelEngels||{})}}};
+  }catch(e){ return leegData(); }
+}
+function bewaar(sync=true){
+  data.bijgewerkt = Date.now();
+  try{ localStorage.setItem(OPSLAG, JSON.stringify(data)); }catch(e){}
+  if(sync) planSync();
+}
+function zetInstelling(k,v){ data.instellingen[k]=v; data.instellingen.bijgewerkt=Date.now(); bewaar(); }
+
+/* ---------- Hulpjes ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (n,d=0) => Number(n).toLocaleString('nl-NL',{minimumFractionDigits:d,maximumFractionDigits:d});
+const pad = n => String(n).padStart(2,'0');
+const datumStr = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const dagEerder = (str,n) => { const d=new Date(str+'T12:00:00'); d.setDate(d.getDate()-n); return datumStr(d); };
+const tijdstip = (datum,tijd) => new Date(`${datum}T${tijd}:00`).getTime();
+const tijdLabel = ts => { const d=new Date(ts); return `${['zo','ma','di','wo','do','vr','za'][d.getDay()]} ${d.getDate()} ${['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'][d.getMonth()]}, ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const isLaag = r => DISC[r.disc] && DISC[r.disc].laag.includes(r.pts);
+const gem = a => a.length ? a.reduce((x,y)=>x+y,0)/a.length : null;
+
+/* ---------- Stalnamen van paardnamen afhalen ---------- */
+const gelijkTeken = t => String(t).replace(/[’‘`´]/g,"'").normalize('NFC');
+function stalnamen(){ return (data.instellingen.stalnamen||[]).filter(Boolean).slice().sort((a,b)=>b.length-a.length); }
+function naamWeergave(raw){
+  let n = String(raw).trim();
+  for(const st of stalnamen()){
+    const a = gelijkTeken(n), b = gelijkTeken(st);
+    if(a.length>b.length && a.startsWith(b)) { n = n.slice(st.length).trim(); continue; }
+    if(a.length>b.length && a.endsWith(b)) { n = n.slice(0, n.length-st.length).trim(); }
+  }
+  return n.trim() || String(raw).trim();
+}
+// Waar zou een stalnaam aan een paardnaam vast kunnen zitten? (kleine letter direct gevolgd door hoofdletter, of sierletters naast gewone letters)
+const isLatijn = c => /\p{Script=Latin}/u.test(c);
+const isLetter = c => /\p{L}/u.test(c);
+function knippunten(naam){
+  const t = Array.from(naam), uit = [];
+  for(let i=1;i<t.length;i++){
+    const a=t[i-1], b=t[i];
+    const kleinGroot = (/[\p{Ll}'’.]/u.test(a)) && /\p{Lu}/u.test(b) && isLatijn(b);
+    const sier = isLetter(a) && isLetter(b) && (isLatijn(a)!==isLatijn(b));
+    if(kleinGroot || sier) uit.push(i);
+  }
+  return uit.map(i=>[t.slice(0,i).join(''), t.slice(i).join('')]);
+}
+function stalnaamSuggesties(){
+  const namen = new Set([...(data.stal?data.stal.paarden.map(p=>p.raw):[]), ...Object.values(data.races).map(r=>r.paard)]);
+  const uit = [];
+  for(const raw of namen){
+    const n = naamWeergave(raw);
+    const k = knippunten(n);
+    if(k.length && !(data.instellingen.geenStalnaam||[]).includes(raw)) uit.push({raw, naam:n, delen:k});
+  }
+  return uit.sort((a,b)=>a.naam.localeCompare(b.naam));
+}
+function voegStalnaamToe(st){
+  st = String(st||'').trim();
+  if(!st) return false;
+  const lijst = data.instellingen.stalnamen || (data.instellingen.stalnamen=[]);
+  if(lijst.some(x=>gelijkTeken(x)===gelijkTeken(st))) return false;
+  lijst.push(st); data.instellingen.bijgewerkt=Date.now(); return true;
+}
+
+/* ============================================================
+   PARSER 1 – Wedstrijdpagina
+   ============================================================ */
+function leesPlaktijd(tekst){
+  const m = tekst.match(/^\s*(\d{2}):(\d{2}):(\d{2})\s*$/m);
+  const nu = new Date();
+  if(!m) return nu;
+  const d = new Date(nu.getFullYear(), nu.getMonth(), nu.getDate(), +m[1], +m[2], +m[3]);
+  // Plaktijd ligt in de toekomst? Dan was het gisteren (bv. vlak na middernacht geplakt).
+  if(d.getTime() - nu.getTime() > 5*60*1000) d.setDate(d.getDate()-1);
+  return d;
+}
+
+function parseWedstrijden(tekst){
+  const regels = tekst.split(/\r?\n/);
+  const plak = leesPlaktijd(tekst);
+  const vandaag = datumStr(plak);
+  let start = regels.findIndex(l => /Mijn wedstrijdresultaten/i.test(l));
+  if(start<0) throw new Error('Ik vind het blok "Mijn wedstrijdresultaten" niet. Kopieer de hele pagina Wedstrijden.');
+  let eind = regels.findIndex((l,i) => i>start && /Alle wedstrijduitslagen/i.test(l));
+  if(eind<0) eind = regels.length;
+  const dagWoorden = {VANDAAG:0, GISTEREN:1, EERGISTEREN:2};
+  let dagTerug = 0, huidig = null, tijd = null;
+  const uit = [];
+  const plekVan = p => ({'🥇':1,'🥈':2,'🥉':3})[p.trim()] ?? parseInt(p,10);
+  for(let i=start+1;i<eind;i++){
+    const l = regels[i];
+    const t = l.trim();
+    if(t.toUpperCase() in dagWoorden){ dagTerug = dagWoorden[t.toUpperCase()]; continue; }
+    if(t.startsWith('▶')) continue;
+    const p = l.split('\t');
+    if(p[0].trim()==='Niveau') continue;
+    let paard, plek, res, pts, prijs;
+    if(p.length>=7 && p[0].includes('·')){
+      huidig = p[0]; [ , paard, plek, res, pts, prijs, tijd] = p;
+    } else if(p.length>=5 && huidig && /^[+-]?\d+$/.test(p[3].trim())){
+      [paard, plek, res, pts, prijs] = p;
+    } else continue;
+    const [discNaam, niveau] = huidig.split('·').map(x=>x.trim());
+    if(!DISC[discNaam]) continue;
+    const datum = dagEerder(vandaag, dagTerug);
+    const tm = (tijd||'').trim();
+    if(!/^\d{2}:\d{2}$/.test(tm)) continue;
+    const r = {
+      datum, tijd:tm, ts:tijdstip(datum,tm), paard:paard.trim(), disc:discNaam, niveau,
+      plek:plekVan(plek), resultaat:res.trim(), pts:parseInt(pts,10),
+      prijs: /\d/.test(prijs) ? parseInt(prijs.replace(/[^\d]/g,''),10) : 0
+    };
+    r.id = `${r.datum}|${r.tijd}|${r.paard}|${r.disc}|${r.niveau}`;
+    uit.push(r);
+  }
+  return {plak, races:uit};
+}
+
+/* ============================================================
+   PARSER 2 – Mijn stal
+   ============================================================ */
+function parseStal(tekst){
+  const regels = tekst.split(/\r?\n/);
+  const plak = leesPlaktijd(tekst);
+  let start = regels.findIndex(l => /^Naam\tRas\tSDG/.test(l.trim()) || /^Naam\s+Ras\s+SDG/.test(l.trim()));
+  if(start<0) throw new Error('Ik vind de paardenlijst niet. Kopieer de hele pagina Mijn stal.');
+  let eind = regels.findIndex((l,i) => i>start && (l.includes('🏷') || /Stalnaam\s*&\s*Initialen/.test(l)));
+  if(eind<0) eind = regels.length;
+  const ini = tekst.match(/Initialen:\s*(.+?)\s*\((achtervoegsel|voorvoegsel)\)/i);
+  const paarden = [], groepen = [];
+  let groep = 'Zonder groep', staat = 'vrij', paard = null;
+  const nieuwePaard = l => {
+    const velden = l.split('\t');
+    const naam = velden[0].replace(/[♀♂]/g,'').replace(/^[\s★]+/,'').trim();
+    const sdg = (velden.find(v=>/\(\d+[.,]\d\)/.test(v))||'').match(/\((\d+[.,]\d)\)/);
+    return {raw:naam, groep, geslacht:l.includes('♀')?'merrie':'hengst', ras:(velden[1]||'').trim(), sdg: sdg? parseFloat(sdg[1].replace(',','.')) : null, niveaus:{}};
+  };
+  for(let i=start+1;i<eind;i++){
+    const t = regels[i].trim();
+    if(!t) continue;
+    if(regels[i].includes('\t') && /[♀♂]/.test(regels[i])){
+      paard = nieuwePaard(regels[i]); paarden.push(paard); staat = 'naPaard'; continue;
+    }
+    if(staat==='naPaard'){
+      const re = /(XC|WP|R|T|P|D|S)\s+([A-Za-z0-9-]+)\+(\d+)\s+(\d+)%/g; let m, gevonden=false;
+      while((m=re.exec(t))){ gevonden=true; const disc = CODE_NAAR_DISC[m[1]]; paard.niveaus[disc] = {niveau:m[2], pts:+m[3], training:+m[4]}; }
+      if(gevonden) continue;
+      if(/^\d{1,3}$/.test(t)){ paard.gezondheid=+t; staat='status'; continue; }
+    }
+    if(staat==='status'){ paard.status=t; staat='naStatus'; continue; }
+    if(staat==='naStatus'){ staat='vrij'; if(/^\d{2}-\d{2}-\d{4}$/.test(t)){ paard.statusDatum=t; continue; } }
+    // Vrije regel: predicaatletter (K, E, ★ ...) of groepsnaam
+    if(t.length<=2) continue;
+    groep = t; if(!groepen.includes(t)) groepen.push(t);
+    staat = 'vrij';
+  }
+  return {plak, at:plak.getTime(), paarden, groepen, initialen: ini? ini[1].trim() : '', initialenPlek: ini? ini[2].toLowerCase() : ''};
+}
+
+function raadDoel(g){
+  const n = g.toLowerCase();
+  if(/western/.test(n)) return 'western';
+  if(/engels|english/.test(n)) return 'engels';
+  if(/power|team|wedstrijd/.test(n)) return 'team';
+  return 'geen';
+}
+
+/* ============================================================
+   ANALYSE
+   ============================================================ */
+function alleRaces(){ return Object.values(data.races).sort((a,b)=>a.ts-b.ts); }
+function referentie(){ return data.laatsteUitslagenPlak || Date.now(); }
+function inPeriode(lijst, periode=data.instellingen.periode){
+  const uren = PERIODES[periode][1];
+  if(uren==null) return lijst;
+  const ref = referentie(), van = ref - uren*3600*1000;
+  return lijst.filter(r => r.ts > van && r.ts <= ref + 60000);
+}
+const groepVan = raw => { const p = data.stal && data.stal.paarden.find(x=>x.raw===raw); return p? p.groep : null; };
+function filterGroep(lijst){
+  const g = data.instellingen.groepFilter;
+  if(!g || g==='alle') return lijst;
+  return lijst.filter(r => groepVan(r.paard)===g);
+}
+
+// Hoe vaak krijgt de hele stal de laagste punten, per discipline
+function stalAandeelLaag(lijst){
+  const o = {};
+  for(const r of lijst){ const d=o[r.disc]||(o[r.disc]={n:0,laag:0}); d.n++; if(isLaag(r)) d.laag++; }
+  return o;
+}
+// Paard + discipline die opvallen: minstens 2× laagste punten, of de helft of meer van de starts (min. 2 starts)
+function valtOp(n,laag){ return laag>=2 || (n>=2 && laag/n>=0.5); }
+function opvallers(lijst){
+  const per = {};
+  for(const r of lijst){ const k=r.paard+'|'+r.disc; const x=per[k]||(per[k]={paard:r.paard,disc:r.disc,n:0,laag:0}); x.n++; if(isLaag(r)) x.laag++; }
+  return Object.values(per).filter(x=>valtOp(x.n,x.laag)).sort((a,b)=> b.laag-a.laag || b.laag/b.n-a.laag/a.n || naamWeergave(a.paard).localeCompare(naamWeergave(b.paard)));
+}
+
+// Gemiddelde winstpunten per start, voor de prognose (laatste 7 dagen)
+function gemiddelden(){
+  const lijst = inPeriode(alleRaces(), '7d');
+  const paardRichting={}, paardDisc={}, stalDisc={};
+  for(const r of lijst){
+    const rich = DISC[r.disc].richting;
+    (paardRichting[r.paard+'|'+rich] ||= []).push(r.pts);
+    (paardDisc[r.paard+'|'+r.disc] ||= []).push(r.pts);
+    (stalDisc[r.disc] ||= []).push(r.pts);
+  }
+  return {
+    voor(paard, disc){
+      const rich = DISC[disc].richting;
+      // Western: gemiddelde van het paard over alle westerndisciplines; Engels: per discipline (de puntenregels verschillen)
+      const eigen = rich==='W' ? paardRichting[paard+'|W'] : paardDisc[paard+'|'+disc];
+      if(eigen && eigen.length && gem(eigen)>0) return {gem:gem(eigen), bron:'paard'};
+      if(stalDisc[disc] && stalDisc[disc].length && gem(stalDisc[disc])>0) return {gem:gem(stalDisc[disc]), bron:'stal'};
+      return {gem:STANDAARD_GEM[rich], bron:'standaard'};
+    }
+  };
+}
+
+function doelNiveau(disc){
+  const d = DISC[disc];
+  return d.richting==='W' ? 'L1' : data.instellingen.doelEngels[disc];
+}
+// Starts die nog nodig zijn tot het doelniveau
+function startsNodig(niv, disc, gemPts){
+  const d = DISC[disc], per = PROMOTIE[d.richting];
+  const nu = d.niveaus.indexOf(niv.niveau), doel = d.niveaus.indexOf(doelNiveau(disc));
+  if(nu<0 || doel<0 || nu>=doel) return 0;
+  const stappen = doel - nu;
+  return Math.ceil(Math.max(per - niv.pts, 0)/gemPts) + (stappen-1)*Math.ceil(per/gemPts);
+}
+function fokbonusLijst(){
+  if(!data.stal) return [];
+  const G = gemiddelden(), doelen = data.instellingen.groepDoelen, uit=[];
+  for(const p of data.stal.paarden){
+    const doel = doelen[p.groep] ?? raadDoel(p.groep);
+    if(doel!=='western' && doel!=='engels') continue;
+    const rich = doel==='western' ? 'W' : 'E';
+    const regels = [];
+    for(const [disc,niv] of Object.entries(p.niveaus)){
+      if(DISC[disc].richting!==rich) continue;
+      const g = G.voor(p.raw, disc);
+      regels.push({disc, niveau:niv.niveau, pts:niv.pts, starts:startsNodig(niv,disc,g.gem), gem:g.gem, bron:g.bron});
+    }
+    if(!regels.length) continue;
+    const max = Math.max(...regels.map(r=>r.starts));
+    uit.push({paard:p, groep:p.groep, regels, max});
+  }
+  return uit.sort((a,b)=>a.max-b.max || naamWeergave(a.paard.raw).localeCompare(naamWeergave(b.paard.raw)));
+}
+function promotieLijst(){
+  if(!data.stal) return {nu:[], bijna:[]};
+  const G = gemiddelden(), nu=[], bijna=[];
+  for(const p of data.stal.paarden){
+    for(const [disc,niv] of Object.entries(p.niveaus)){
+      const d = DISC[disc]; const idx = d.niveaus.indexOf(niv.niveau);
+      if(idx<0 || idx>=d.niveaus.length-1) continue;          // al op het hoogste niveau
+      const per = PROMOTIE[d.richting];
+      if(niv.pts>=per){ nu.push({p,disc,niv}); continue; }
+      const g = G.voor(p.raw,disc).gem;
+      if(Math.ceil((per-niv.pts)/g)<=1) bijna.push({p,disc,niv});
+    }
+  }
+  return {nu, bijna};
+}
+function weetjes(){
+  const alle = alleRaces();
+  if(!alle.length) return null;
+  // De oudste dag is bij de eerste keer plakken maar half bekend (alleen de late uitslagen van gisteren): die tellen we niet mee
+  const datums = [...new Set(alle.map(r=>r.datum))].sort();
+  const lijst = datums.length>1 ? alle.filter(r=>r.datum!==datums[0]) : alle;
+  const perDag = {}, dagen = new Set();
+  for(const r of lijst){ const k=r.datum+'|'+r.paard+'|'+r.disc; perDag[k]=(perDag[k]||0)+1; dagen.add(r.datum); }
+  const telling = Object.values(perDag);
+  const verdien = {};
+  for(const r of lijst){ const v=verdien[r.paard]||(verdien[r.paard]={n:0,prijs:0}); v.n++; v.prijs+=r.prijs; }
+  const top = Object.entries(verdien).filter(([,v])=>v.n>=2).map(([k,v])=>({paard:k, perStart:v.prijs/v.n})).sort((a,b)=>b.perStart-a.perStart).slice(0,3);
+  const totaalPrijs = lijst.reduce((s,r)=>s+r.prijs,0);
+  return {startsPerDag:gem(telling), dagen:dagen.size, perStart: totaalPrijs/lijst.length, top};
+}
+
+/* ============================================================
+   WEERGAVE
+   ============================================================ */
+function chip(r){
+  const ref = datumStr(new Date(referentie()));
+  let voor = '';
+  if(r.datum!==ref) voor = r.datum===dagEerder(ref,1) ? 'gist. ' : r.datum.slice(8,10)+'-'+r.datum.slice(5,7)+' ';
+  return `<div class="chip${isLaag(r)?' laag':''}" title="${esc(r.resultaat)} · plek ${esc(r.plek)}"><span>${voor}${esc(r.tijd)} · ${esc(r.niveau)}</span><b>${r.pts}</b></div>`;
+}
+function periodeKeuze(){
+  return `<label class="veld"><span>Periode</span><select data-instelling="periode">${Object.entries(PERIODES).map(([k,[t]])=>`<option value="${k}"${data.instellingen.periode===k?' selected':''}>${t}</option>`).join('')}</select></label>`;
+}
+function groepKeuze(){
+  const gs = data.stal ? data.stal.groepen : [];
+  return `<label class="veld"><span>Groep</span><select data-instelling="groepFilter"><option value="alle">Alle groepen</option>${gs.map(g=>`<option${data.instellingen.groepFilter===g?' selected':''}>${esc(g)}</option>`).join('')}</select></label>`;
+}
+function geenData(){
+  return `<div class="kaart"><h2>Welkom</h2><p class="leeg">Plak eerst je wedstrijdpagina en Mijn stal uit Horse Nation.</p><button class="knop" data-ga="plakken">Naar Plakken</button></div>`;
+}
+
+function toonOverzicht(){
+  const alle = alleRaces();
+  if(!alle.length && !data.stal) return geenData();
+  const lijst = inPeriode(alle);
+  const laag = lijst.filter(isLaag).length, punten = lijst.reduce((s,r)=>s+r.pts,0);
+  const aandeel = stalAandeelLaag(lijst);
+  const op = opvallers(lijst);
+  const prom = promotieLijst();
+  const fb = fokbonusLijst().filter(x=>x.max>0).slice(0,5);
+  const w = weetjes();
+  let h = `<div class="filters">${periodeKeuze()}</div>
+  <section class="stats">
+    <div class="stat"><b>${fmt(lijst.length)}</b><span>starts</span></div>
+    <div class="stat"><b>${fmt(punten)}</b><span>winstpunten</span></div>
+    <div class="stat rood"><b>${fmt(laag)}</b><span>lage scores</span></div>
+  </section>`;
+  h += `<section class="kaart"><h2>Krijgt vaak de laagste punten</h2>
+    <p class="uitleg">Laagste punten: Western 10 (of 0), Engels 1 (of 0). Een paard staat hier bij 2× of vaker, of bij de helft van zijn starts of meer.</p>`;
+  h += op.length ? op.map(x=>{ const a=aandeel[x.disc]; return `<div class="rij"><span><b>${esc(naamWeergave(x.paard))}</b> · ${esc(x.disc)}</span><span style="white-space:nowrap"><span class="rood-t">${x.laag} van ${x.n}</span> <span class="klein">· stal ${fmt(100*a.laag/a.n)}%</span></span></div>`; }).join('')
+    : `<p class="leeg">Geen paarden die opvallen in deze periode.</p>`;
+  h += `</section>`;
+  if(data.stal){
+    h += `<section class="kaart"><h2>Promoveren</h2>`;
+    if(prom.nu.length) h += `<p class="uitleg"><b class="rood-t">Kan nu!</b> Druk zelf op promoveren, anders gaat het pas vanzelf bij ${AUTO_PROMOTIE.W} punten (Western) of ${AUTO_PROMOTIE.E} (Engels).</p><div class="chips">${prom.nu.map(x=>`<span class="tag" style="background:var(--rood)">${esc(naamWeergave(x.p.raw))} · ${DISC[x.disc].kort} ${esc(x.niv.niveau)} +${x.niv.pts}</span>`).join('')}</div>`;
+    h += `<p class="uitleg">Bijna: nog 1 start nodig</p>`;
+    h += prom.bijna.length ? `<div class="chips">${prom.bijna.map(x=>`<span class="tag">${esc(naamWeergave(x.p.raw))} · ${DISC[x.disc].kort} ${esc(x.niv.niveau)} +${x.niv.pts}</span>`).join('')}</div>` : `<p class="leeg">Niemand.</p>`;
+    h += `<p class="klein">Stal geplakt: ${tijdLabel(data.stal.at)}</p></section>`;
+    h += `<section class="kaart"><h2>Bijna fokbonus</h2>`;
+    h += fb.length ? fb.map(x=>`<div class="rij"><span>${esc(naamWeergave(x.paard.raw))} <span class="klein">· ${esc(x.groep)}</span></span><span>${x.max} ${x.max===1?'start':'starts'}</span></div>`).join('') : `<p class="leeg">Geen paarden in een fokbonusgroep.</p>`;
+    h += `</section>`;
+  } else {
+    h += `<section class="kaart"><h2>Promoveren en fokbonus</h2><p class="leeg">Plak ook Mijn stal om te zien welke paarden bijna kunnen promoveren of bijna hun fokbonus hebben.</p></section>`;
+  }
+  if(w){
+    h += `<section class="kaart weetjes"><h2>Weetjes</h2>
+      <p>Je rijdt gemiddeld <b>${fmt(w.startsPerDag,1)} starts</b> per paard per discipline per dag. <span class="klein">(${w.dagen} ${w.dagen===1?'dag':'dagen'} gemeten · het maximum is ${MAX_PER_DAG})</span></p>
+      <p>Een start levert je stal gemiddeld <b>Ħ ${fmt(w.perStart)}</b> op.</p>
+      ${w.top.length?`<p>Beste verdiener per start: <b>${esc(naamWeergave(w.top[0].paard))}</b>, Ħ ${fmt(w.top[0].perStart)}${w.top.length>1?` <span class="klein">· daarna ${w.top.slice(1).map(t=>`${esc(naamWeergave(t.paard))} Ħ ${fmt(t.perStart)}`).join(' en ')}</span>`:''}</p>`:''}
+    </section>`;
+  }
+  return h;
+}
+
+function toonUitslagen(){
+  const alle = alleRaces();
+  if(!alle.length) return geenData();
+  const ins = data.instellingen;
+  const lijst = filterGroep(inPeriode(alle));
+  const aandeel = stalAandeelLaag(inPeriode(alle));
+  let h = `<div class="segment"><button data-weergave="paard" class="${ins.weergave==='paard'?'actief':''}">Per paard</button><button data-weergave="discipline" class="${ins.weergave==='discipline'?'actief':''}">Per discipline</button></div>`;
+  if(ins.weergave==='paard'){
+    h += `<div class="filters">${groepKeuze()}${periodeKeuze()}</div>`;
+    const per = {};
+    for(const r of lijst) (per[r.paard] ||= []).push(r);
+    const namen = Object.keys(per).sort((a,b)=>naamWeergave(a).localeCompare(naamWeergave(b)));
+    if(!namen.length) return h + `<p class="leeg">Geen uitslagen in deze periode.</p>`;
+    for(const n of namen){
+      const rs = per[n], pts = rs.reduce((s,r)=>s+r.pts,0);
+      const perDisc = {};
+      for(const r of rs) (perDisc[r.disc] ||= []).push(r);
+      h += `<article class="kaart"><div class="kop"><h2>${esc(naamWeergave(n))}</h2><span class="klein">${rs.length} starts · ${fmt(pts)} pt</span></div>`;
+      for(const disc of Object.keys(DISC)){
+        const d = perDisc[disc]; if(!d) continue;
+        const l = d.filter(isLaag).length, op = valtOp(d.length,l);
+        h += `<div class="disc"><span>${esc(disc)}${op?` <span class="rood-t" style="font-weight:400">· ${l} van ${d.length} laag</span>`:''}</span><div class="chips">${d.map(chip).join('')}</div></div>`;
+      }
+      h += `</article>`;
+    }
+  } else {
+    const disc = ins.discipline in DISC ? ins.discipline : 'Reining';
+    h += `<div class="filters"><label class="veld"><span>Discipline</span><select data-instelling="discipline">${Object.keys(DISC).map(d=>`<option${d===disc?' selected':''}>${d}</option>`).join('')}</select></label>${groepKeuze()}${periodeKeuze()}</div>`;
+    const rs = lijst.filter(r=>r.disc===disc);
+    const a = aandeel[disc];
+    h += `<div class="kaart weetjes" style="flex-direction:row;justify-content:space-between;font-size:14px"><span>Hele stal · ${a?a.n:0} starts</span><b>${a?a.laag:0} laag${a&&a.n?` (${fmt(100*a.laag/a.n)}%)`:''}</b></div>`;
+    const per = {};
+    for(const r of rs) (per[r.paard] ||= []).push(r);
+    const namen = Object.keys(per).sort((x,y)=>{ const lx=per[x].filter(isLaag).length, ly=per[y].filter(isLaag).length; return ly-lx || ly/per[y].length-lx/per[x].length || naamWeergave(x).localeCompare(naamWeergave(y)); });
+    if(!namen.length) h += `<p class="leeg">Geen ${esc(disc)}-uitslagen in deze periode.</p>`;
+    for(const n of namen){
+      const d = per[n], l = d.filter(isLaag).length, op = valtOp(d.length,l);
+      h += `<article class="kaart" style="gap:8px"><div class="kop"><h3>${esc(naamWeergave(n))}</h3><span class="${op?'rood-t':'klein'}" style="font-size:12px">${l} van ${d.length} laag</span></div><div class="chips">${d.map(chip).join('')}</div></article>`;
+    }
+  }
+  return h;
+}
+
+function toonFokbonus(){
+  if(!data.stal) return `<div class="kaart"><h2>Fokbonus</h2><p class="leeg">Plak eerst Mijn stal. Daaruit komen de niveaus en punten.</p><button class="knop" data-ga="plakken">Naar Plakken</button></div>`;
+  const k = data.instellingen.perDag;
+  const lijst = fokbonusLijst();
+  let h = `<div style="display:flex;flex-direction:column;gap:6px"><span class="klein">Starts per discipline per dag</span><div class="segment">${[1,2,3,4].map(n=>`<button data-perdag="${n}" class="${k===n?'actief':''}">${n}</button>`).join('')}</div></div>`;
+  h += `<section class="kaart" style="gap:0"><p class="uitleg" style="margin-bottom:6px">Starts nog nodig per discipline · vetgedrukt = remt af. Doel: Western alles L1, Engels ${esc(data.instellingen.doelEngels.Dressuur)} / ${esc(data.instellingen.doelEngels.Springen)} / ${esc(data.instellingen.doelEngels['Cross-Country'])}.</p>`;
+  if(!lijst.length) h += `<p class="leeg">Geen paarden in een groep met een fokbonusdoel. Stel de groepen in bij Plakken.</p>`;
+  for(const x of lijst){
+    const dagen = Math.ceil(x.max/k);
+    const schat = x.regels.some(r=>r.bron!=='paard');
+    h += `<div class="rij" style="padding:10px 0">
+      <div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:14px;font-weight:600">${esc(naamWeergave(x.paard.raw))} <span class="klein" style="font-weight:400">· ${esc(x.groep)}</span></span>
+      <span style="display:flex;gap:10px;font-size:12px;flex-wrap:wrap">${x.regels.map(r=>`<span style="${r.starts===x.max&&x.max>0?'font-weight:700':'color:var(--grijs)'}">${DISC[r.disc].kort} ${esc(r.niveau)}+${r.pts}: ${r.starts}</span>`).join('')}</span>
+      ${schat?`<span class="klein">≈ geschat met ${x.regels.some(r=>r.bron==='stal')?'stalgemiddelde':'standaardwaarde'}</span>`:''}</div>
+      <span style="font-weight:600;white-space:nowrap">${x.max===0?'klaar':dagen+' '+(dagen===1?'dag':'dagen')}</span></div>`;
+  }
+  h += `</section><p class="klein">Uitgaande van: zelf promoveren vanaf ${PROMOTIE.W} (Western) of ${PROMOTIE.E} (Engels) punten, het gemiddelde van het paard in de laatste 7 dagen, en training die bijhoudt (alle oefeningen minstens 80% om te mogen starten). Stal geplakt: ${tijdLabel(data.stal.at)}.</p>`;
+  return h;
+}
+
+function toonPlakken(){
+  const s = data.stal;
+  const n = Object.keys(data.races).length;
+  let h = `<section class="kaart"><label for="plak1" style="font-size:15px;font-weight:600">1 · Wedstrijdpagina</label>
+    <p class="uitleg">Kopieer de hele pagina Wedstrijden in Horse Nation en plak hem hier. Uitslagen van gisteren gaan automatisch mee.</p>
+    <textarea id="plak1" rows="3" placeholder="Plak hier…"></textarea>
+    <p class="klein">${n?`Bewaard: ${fmt(n)} uitslagen${data.laatsteUitslagenPlak?` · laatst geplakt ${tijdLabel(data.laatsteUitslagenPlak)}`:''}`:'Nog niets bewaard'}</p></section>
+  <section class="kaart"><label for="plak2" style="font-size:15px;font-weight:600">2 · Mijn stal</label>
+    <p class="uitleg">Kopieer de pagina Mijn stal. Hieruit komen niveaus, punten en groepen.</p>
+    <textarea id="plak2" rows="3" placeholder="Plak hier…"></textarea>
+    <p class="klein">${s?`Laatst: ${s.paarden.length} paarden in ${s.groepen.length} groepen · ${tijdLabel(s.at)}`:'Nog niet geplakt'}</p></section>
+  <button class="knop" id="verwerk">Verwerken</button>
+  <p class="melding" id="plakMelding"></p>`;
+  if(s && s.groepen.length){
+    h += `<section class="kaart" style="gap:4px"><h2>Wat doet elke groep?</h2><p class="uitleg" style="margin-bottom:6px">Alleen groepen met een fokbonusdoel komen in Fokbonus. Welke disciplines nog moeten, leest de app per paard uit Mijn stal.</p>`;
+    for(const g of s.groepen){
+      const doel = data.instellingen.groepDoelen[g] ?? raadDoel(g);
+      const ps = s.paarden.filter(p=>p.groep===g);
+      const rich = doel==='western'?'W':doel==='engels'?'E':null;
+      const nog = rich ? [...new Set(ps.flatMap(p=>Object.keys(p.niveaus).filter(d=>DISC[d].richting===rich)))].map(d=>DISC[d].kort).join(' · ') : '';
+      h += `<div class="groeprij"><span style="display:flex;flex-direction:column;gap:2px">${esc(g)} <span class="klein">${ps.length} paarden${nog?` · nog: ${nog}`:''}</span></span>
+        <select data-groep="${esc(g)}">${Object.entries(DOELEN).map(([k,t])=>`<option value="${k}"${doel===k?' selected':''}>${t}</option>`).join('')}</select></div>`;
+    }
+    h += `</section>`;
+  }
+  return h;
+}
+
+function toonInstellingen(){
+  const ins = data.instellingen;
+  const key = ins.appKey || DROPBOX_APP_KEY;
+  const db = dropbox.verbonden();
+  let h = `<section class="kaart"><h2>Doel Engelse fokbonus</h2><p class="uitleg">Tot welk niveau moet elke Engelse discipline?</p>
+    <div class="filters">${['Dressuur','Springen','Cross-Country'].map(d=>`<label class="veld"><span>${d}</span><select data-doelengels="${d}">${DISC[d].niveaus.slice(1).map(n=>`<option${ins.doelEngels[d]===n?' selected':''}>${n}</option>`).join('')}</select></label>`).join('')}</div>
+    <p class="uitleg">Western: alle drie de disciplines naar L1.</p></section>
+  <section class="kaart"><h2>Stalnamen</h2>
+    <p class="uitleg">De app haalt deze stalnamen vooraan of achteraan van de paardnamen af, zodat je overal de gewone naam ziet. Je eigen initialen komen er vanzelf bij als je Mijn stal plakt.</p>
+    <div class="chips">${(ins.stalnamen||[]).length ? ins.stalnamen.map((st,i)=>`<span class="tag" style="display:inline-flex;align-items:center;gap:6px">${esc(st)}<button data-stalweg="${i}" aria-label="${esc(st)} verwijderen" style="border:0;background:none;font:inherit;font-size:16px;line-height:1;cursor:pointer;color:var(--grijs);padding:2px 4px">×</button></span>`).join('') : '<span class="leeg">Nog geen stalnamen.</span>'}</div>
+    <div class="filters" style="align-items:flex-end"><label class="veld"><span>Stalnaam toevoegen</span><input id="stalNieuw" placeholder="bijv. BL of Moonstone’s" autocomplete="off"></label><button class="knop klein" id="stalToevoegen">Toevoegen</button></div>
+    ${(()=>{ const sug = stalnaamSuggesties(); if(!sug.length) return ''; return `<p class="uitleg" style="margin-top:4px">Deze namen hebben misschien nog een stalnaam. Tik op het deel dat de stalnaam is, of op Klopt zo als de naam goed is:</p>` + sug.slice(0,40).map(x=>`<div class="groeprij"><span>${esc(x.naam)}</span><span class="knoppen" style="justify-content:flex-end">${x.delen.map(([voor,na])=>`<button class="knop klein licht" data-stalnaam="${esc(voor)}">${esc(voor)}</button><button class="knop klein licht" data-stalnaam="${esc(na)}">${esc(na)}</button>`).join('')}<button class="knop klein licht" data-geenstal="${esc(x.raw)}" title="Deze naam heeft geen stalnaam">Klopt zo</button></span></div>`).join('') + (sug.length>40?`<p class="klein">+ ${sug.length-40} meer</p>`:''); })()}
+    <p class="melding" id="stalMelding"></p></section>
+  <section class="kaart"><h2>Dropbox</h2>
+    <p class="uitleg">Bewaart je uitslagen in je eigen Dropbox, zodat telefoon en computer gelijk blijven.</p>
+    ${db?`<p class="melding">Verbonden${dropbox.laatste?` · laatst gesynchroniseerd ${tijdLabel(dropbox.laatste)}`:''}</p>
+      <div class="knoppen"><button class="knop klein" id="dbSync">Nu synchroniseren</button><button class="knop klein licht" id="dbUit">Loskoppelen</button></div>`
+     :`<label class="veld"><span>App key</span><input id="dbKey" value="${esc(key)}" placeholder="Dropbox App key" autocomplete="off"></label>
+      <button class="knop klein" id="dbAan">Verbinden met Dropbox</button>`}
+    <p class="melding" id="dbMelding"></p></section>
+  <section class="kaart"><h2>Gegevens</h2>
+    <p class="uitleg">${fmt(Object.keys(data.races).length)} uitslagen bewaard.</p>
+    <div class="knoppen"><button class="knop klein licht" id="exporteer">Back-up downloaden</button><label class="knop klein licht" style="display:inline-block">Back-up terugzetten<input type="file" id="importeer" accept=".json,application/json" class="verborgen"></label><button class="knop klein licht" id="wis" style="color:var(--rood-tekst)">Alles wissen</button></div></section>
+  <section class="kaart"><h2>Zo rekent de app</h2>
+    <p class="uitleg">· Laagste punten: Western 10 (of 0), Dressuur, Springen en Cross-Country 1 (of 0). Deze zijn rood.<br>
+    · Een paard valt op in een discipline bij 2× of vaker de laagste punten, of bij de helft van zijn starts of meer.<br>
+    · Promoveren kan vanaf ${PROMOTIE.W} punten (Western) of ${PROMOTIE.E} (Engels); vanzelf pas bij ${AUTO_PROMOTIE.W} of ${AUTO_PROMOTIE.E}.<br>
+    · Fokbonus: de traagste discipline bepaalt het aantal dagen. Er wordt gerekend met de punten die het paard op zijn huidige niveau al heeft en zijn gemiddelde van de laatste 7 dagen.<br>
+    · Een paard mag per discipline maximaal ${MAX_PER_DAG}× per kalenderdag starten.</p>
+    <p class="klein">Wedstrijdwijzer versie ${VERSIE}</p></section>`;
+  return h;
+}
+
+function render(){
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('actief', b.dataset.tab===tab));
+  const sub = [];
+  if(data.laatsteUitslagenPlak) sub.push(`${PERIODES[data.instellingen.periode][0]} · geplakt ${tijdLabel(data.laatsteUitslagenPlak)}`);
+  else sub.push('Nog geen uitslagen geplakt');
+  $('#subtitel').textContent = sub.join(' · ');
+  const f = {overzicht:toonOverzicht, uitslagen:toonUitslagen, fokbonus:toonFokbonus, plakken:toonPlakken, instellingen:toonInstellingen}[tab];
+  $('#inhoud').innerHTML = f();
+}
+
+/* ---------- Gebeurtenissen ---------- */
+$('#tabs').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; tab=b.dataset.tab; render(); window.scrollTo(0,0); });
+document.addEventListener('change', e=>{
+  const t = e.target;
+  if(t.dataset.instelling){ zetInstelling(t.dataset.instelling, t.value); render(); }
+  else if(t.dataset.groep){ data.instellingen.groepDoelen[t.dataset.groep]=t.value; data.instellingen.bijgewerkt=Date.now(); bewaar(); render(); }
+  else if(t.dataset.doelengels){ data.instellingen.doelEngels[t.dataset.doelengels]=t.value; data.instellingen.bijgewerkt=Date.now(); bewaar(); render(); }
+  else if(t.id==='importeer' && t.files[0]){ importeer(t.files[0]); }
+});
+document.addEventListener('keydown', e=>{ if(e.key==='Enter' && e.target.id==='stalNieuw'){ e.preventDefault(); document.getElementById('stalToevoegen').click(); } });
+document.addEventListener('click', e=>{
+  const t = e.target.closest('button'); if(!t) return;
+  if(t.dataset.ga){ tab=t.dataset.ga; render(); }
+  else if(t.dataset.weergave){ zetInstelling('weergave', t.dataset.weergave); render(); }
+  else if(t.dataset.perdag){ zetInstelling('perDag', +t.dataset.perdag); render(); }
+  else if(t.id==='verwerk') verwerk();
+  else if(t.id==='exporteer') exporteer();
+  else if(t.id==='wis'){ if(confirm('Alle bewaarde uitslagen, stalgegevens en instellingen op dit apparaat wissen? Dit kan niet ongedaan worden. (Je Dropbox-bestand blijft staan.)')){ const key=data.instellingen.appKey; data=leegData(); data.instellingen.appKey=key; bewaar(false); render(); } }
+  else if(t.id==='dbAan'){ const k=$('#dbKey').value.trim(); if(!k){ $('#dbMelding').textContent='Vul eerst een App key in.'; return; } data.instellingen.appKey=k; bewaar(false); dropbox.start(k); }
+  else if(t.id==='dbUit'){ dropbox.uit(); render(); }
+  else if(t.id==='dbSync'){ syncNu(true); }
+  else if(t.id==='stalToevoegen'){ const v=$('#stalNieuw').value; if(voegStalnaamToe(v)){ bewaar(); render(); } else { const m=$('#stalMelding'); if(m) m.textContent = v.trim()?'Die staat er al.':'Vul eerst een stalnaam in.'; } }
+  else if(t.dataset.stalnaam!==undefined){ if(voegStalnaamToe(t.dataset.stalnaam)){ bewaar(); render(); } }
+  else if(t.dataset.geenstal!==undefined){ (data.instellingen.geenStalnaam ||= []).push(t.dataset.geenstal); data.instellingen.bijgewerkt=Date.now(); bewaar(); render(); }
+  else if(t.dataset.stalweg!==undefined){ data.instellingen.stalnamen.splice(+t.dataset.stalweg,1); data.instellingen.bijgewerkt=Date.now(); bewaar(); render(); }
+});
+
+function verwerk(){
+  const t1 = $('#plak1').value, t2 = $('#plak2').value, melding = [];
+  let fout = false;
+  try{
+    if(t1.trim()){
+      const r = parseWedstrijden(t1);
+      let nieuw = 0;
+      for(const x of r.races){ if(!data.races[x.id]) nieuw++; data.races[x.id]=x; }
+      data.laatsteUitslagenPlak = Math.max(data.laatsteUitslagenPlak||0, r.plak.getTime());
+      const gist = r.races.filter(x=>x.datum!==datumStr(r.plak)).length;
+      melding.push(`${r.races.length} uitslagen gelezen (${r.races.length-gist} van vandaag, ${gist} eerder) · ${nieuw} nieuw.`);
+    }
+  }catch(e){ fout=true; melding.push(e.message); }
+  try{
+    if(t2.trim()){
+      const s = parseStal(t2);
+      if(!s.paarden.length) throw new Error('Geen paarden gevonden in Mijn stal.');
+      data.stal = s;
+      if(s.initialen) voegStalnaamToe(s.initialen);
+      for(const g of s.groepen) if(!(g in data.instellingen.groepDoelen)) data.instellingen.groepDoelen[g]=raadDoel(g);
+      melding.push(`Stal: ${s.paarden.length} paarden in ${s.groepen.length} groepen.`);
+    }
+  }catch(e){ fout=true; melding.push(e.message); }
+  if(!t1.trim() && !t2.trim()){ fout=true; melding.push('Plak eerst een pagina.'); }
+  bewaar();
+  render();
+  const m = $('#plakMelding'); m.textContent = melding.join(' '); m.classList.toggle('fout', fout);
+}
+
+function exporteer(){
+  const blob = new Blob([JSON.stringify(data,null,1)],{type:'application/json'});
+  const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`wedstrijdwijzer-${datumStr(new Date())}.json`; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+function importeer(file){
+  const fr = new FileReader();
+  fr.onload = ()=>{ try{ const d=JSON.parse(fr.result); data = samenvoegen(data,d); bewaar(); render(); alert('Back-up teruggezet.'); }catch(e){ alert('Dit bestand kan ik niet lezen.'); } };
+  fr.readAsText(file);
+}
+
+// Twee datasets samenvoegen: uitslagen bij elkaar, nieuwste stal en instellingen winnen
+function samenvoegen(a,b){
+  if(!b || typeof b!=='object') return a;
+  const uit = leegData();
+  uit.races = {...(b.races||{}), ...(a.races||{})};
+  uit.stal = (!a.stal) ? b.stal : (!b.stal) ? a.stal : (b.stal.at > a.stal.at ? b.stal : a.stal);
+  uit.laatsteUitslagenPlak = Math.max(a.laatsteUitslagenPlak||0, b.laatsteUitslagenPlak||0) || null;
+  const ia = a.instellingen||{}, ib = b.instellingen||{};
+  const nieuwst = (ib.bijgewerkt||0) > (ia.bijgewerkt||0) ? ib : ia;
+  uit.instellingen = {...uit.instellingen, ...nieuwst, groepDoelen:{...(ib===nieuwst?ia:ib).groepDoelen, ...nieuwst.groepDoelen}, appKey: ia.appKey || ib.appKey || ''};
+  uit.instellingen.doelEngels = {...leegData().instellingen.doelEngels, ...(nieuwst.doelEngels||{})};
+  uit.instellingen.stalnamen = nieuwst.stalnamen || [];
+  uit.bijgewerkt = Date.now();
+  return uit;
+}
+
+/* ============================================================
+   DROPBOX (OAuth met PKCE, geen wachtwoorden in de app)
+   ============================================================ */
+const dropbox = {
+  T:'wedstrijdwijzer-dropbox',
+  laatste:null,
+  tok(){ try{ return JSON.parse(localStorage.getItem(this.T)||'null'); }catch(e){ return null; } },
+  zet(t){ localStorage.setItem(this.T, JSON.stringify(t)); },
+  verbonden(){ return !!(this.tok()&&this.tok().refresh); },
+  terug(){ return location.origin + location.pathname; },
+  async start(key){
+    const v = b64url(crypto.getRandomValues(new Uint8Array(48)));
+    const c = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))));
+    localStorage.setItem(this.T+'-v', v); localStorage.setItem(this.T+'-k', key);
+    location.href = 'https://www.dropbox.com/oauth2/authorize?' + new URLSearchParams({client_id:key, response_type:'code', code_challenge:c, code_challenge_method:'S256', token_access_type:'offline', redirect_uri:this.terug()});
+  },
+  async afronden(code){
+    const key = localStorage.getItem(this.T+'-k'), v = localStorage.getItem(this.T+'-v');
+    const r = await fetch('https://api.dropboxapi.com/oauth2/token',{method:'POST',body:new URLSearchParams({code, grant_type:'authorization_code', code_verifier:v, client_id:key, redirect_uri:this.terug()})});
+    if(!r.ok) throw new Error('Dropbox gaf geen toegang.');
+    const j = await r.json();
+    this.zet({key, refresh:j.refresh_token, access:j.access_token, verloopt:Date.now()+(j.expires_in-60)*1000});
+    localStorage.removeItem(this.T+'-v');
+  },
+  async token(){
+    const t = this.tok(); if(!t) throw new Error('Niet verbonden');
+    if(t.access && t.verloopt > Date.now()) return t.access;
+    const r = await fetch('https://api.dropboxapi.com/oauth2/token',{method:'POST',body:new URLSearchParams({grant_type:'refresh_token', refresh_token:t.refresh, client_id:t.key})});
+    if(!r.ok) throw new Error('Dropbox-verbinding verlopen. Koppel opnieuw.');
+    const j = await r.json(); t.access=j.access_token; t.verloopt=Date.now()+(j.expires_in-60)*1000; this.zet(t); return t.access;
+  },
+  async lees(){
+    const r = await fetch('https://content.dropboxapi.com/2/files/download',{method:'POST',headers:{Authorization:'Bearer '+await this.token(),'Dropbox-API-Arg':JSON.stringify({path:DROPBOX_BESTAND})}});
+    if(r.status===409) return null;
+    if(!r.ok) throw new Error('Lezen uit Dropbox mislukt.');
+    return JSON.parse(await r.text());
+  },
+  async schrijf(obj){
+    const r = await fetch('https://content.dropboxapi.com/2/files/upload',{method:'POST',headers:{Authorization:'Bearer '+await this.token(),'Dropbox-API-Arg':JSON.stringify({path:DROPBOX_BESTAND,mode:'overwrite',mute:true}),'Content-Type':'application/octet-stream'},body:JSON.stringify(obj)});
+    if(!r.ok) throw new Error('Opslaan in Dropbox mislukt.');
+  },
+  uit(){ localStorage.removeItem(this.T); this.laatste=null; }
+};
+function b64url(bytes){ let s=''; bytes.forEach(b=>s+=String.fromCharCode(b)); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+
+let syncTimer=null, bezig=false;
+function planSync(){ if(!dropbox.verbonden()) return; clearTimeout(syncTimer); syncTimer=setTimeout(()=>syncNu(false),2000); }
+async function syncNu(toon){
+  if(!dropbox.verbonden() || bezig) return;
+  bezig = true;
+  const m = () => document.getElementById('dbMelding');
+  try{
+    if(toon && m()) m().textContent='Bezig…';
+    const op = await dropbox.lees();
+    if(op){ data = samenvoegen(data, op); }
+    localStorage.setItem(OPSLAG, JSON.stringify(data));
+    await dropbox.schrijf(data);
+    dropbox.laatste = Date.now();
+    render();
+    if(toon && m()) m().textContent='Gesynchroniseerd.';
+  }catch(e){ if(m()){ m().textContent=e.message; m().classList.add('fout'); } }
+  finally{ bezig=false; }
+}
+
+/* ---------- Start ---------- */
+if(data.stal && data.stal.initialen && voegStalnaamToe(data.stal.initialen)) bewaar(false);
+(async function start(){
+  const q = new URLSearchParams(location.search);
+  if(q.get('code')){
+    try{ await dropbox.afronden(q.get('code')); tab='instellingen'; }catch(e){ alert(e.message); }
+    history.replaceState(null,'',location.pathname);
+  }
+  render();
+  if(dropbox.verbonden()) syncNu(false);
+})();
+</script>
+</body>
+</html>
