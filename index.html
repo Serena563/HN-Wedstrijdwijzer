@@ -89,7 +89,7 @@
    Wedstrijdwijzer – Horse Nation
    Versie 2026-12-18a
    ============================================================ */
-const VERSIE = '2026-12-18b';
+const VERSIE = '2026-12-19a';
 
 // Vul hier de App key van je Dropbox-app in (zie README). Spelers kunnen hem ook bij Instellingen invullen.
 const DROPBOX_APP_KEY = '';
@@ -117,7 +117,7 @@ const DOELEN = {western:'Western fokbonus', engels:'Engels fokbonus', team:'Weds
 function leegData(){
   return {
     races:{}, stal:null, laatsteUitslagenPlak:null,
-    instellingen:{groepDoelen:{}, perDag:3, periode:'24u', weergave:'paard', discipline:'Reining', groepFilter:'alle',
+    instellingen:{groepDoelen:{}, perDag:3, periode:'24u', weergave:'paard', discipline:'Reining', groepFilter:'alle', eigenaar:'alle',
       doelEngels:{Dressuur:'M1', Springen:'ZZ', 'Cross-Country':'Z'}, stalnamen:[], geenStalnaam:[], appKey:'', bijgewerkt:0},
     bijgewerkt:0
   };
@@ -311,6 +311,19 @@ function inPeriode(lijst, periode=data.instellingen.periode){
   return lijst.filter(r => r.ts > van && r.ts <= ref + 60000);
 }
 const groepVan = raw => { const p = data.stal && data.stal.paarden.find(x=>x.raw===raw); return p? p.groep : null; };
+// Eigen paard = staat in Mijn stal. Alles wat wel in de uitslagen staat maar niet in je stal, is een verzorgpaard van iemand anders.
+function isEigen(raw){ return !data.stal || data.stal.paarden.some(p=>p.raw===raw); }
+function filterEigenaar(lijst){
+  const e = data.instellingen.eigenaar;
+  if(!data.stal || !e || e==='alle') return lijst;
+  return lijst.filter(r => e==='eigen' ? isEigen(r.paard) : !isEigen(r.paard));
+}
+function eigenaarKeuze(){
+  if(!data.stal) return '';
+  const e = data.instellingen.eigenaar||'alle';
+  return `<label class="veld"><span>Paarden</span><select data-instelling="eigenaar">${[['alle','Alle paarden'],['eigen','Eigen stal'],['verzorg','Verzorgpaarden']].map(([k,t])=>`<option value="${k}"${e===k?' selected':''}>${t}</option>`).join('')}</select></label>`;
+}
+const verzorgLabel = raw => (data.stal && !isEigen(raw)) ? ` <span class="klein" style="font-weight:400;background:var(--groen-licht);border-radius:6px;padding:1px 6px">verzorgpaard</span>` : '';
 function filterGroep(lijst){
   const g = data.instellingen.groepFilter;
   if(!g || g==='alle') return lijst;
@@ -399,8 +412,7 @@ function promotieLijst(){
   }
   return {nu, bijna};
 }
-function weetjes(){
-  const alle = alleRaces();
+function weetjes(alle){
   if(!alle.length) return null;
   // De oudste dag is bij de eerste keer plakken maar half bekend (alleen de late uitslagen van gisteren): die tellen we niet mee
   const datums = [...new Set(alle.map(r=>r.datum))].sort();
@@ -438,14 +450,14 @@ function geenData(){
 function toonOverzicht(){
   const alle = alleRaces();
   if(!alle.length && !data.stal) return geenData();
-  const lijst = inPeriode(alle);
+  const lijst = filterEigenaar(inPeriode(alle));
   const laag = lijst.filter(isLaag).length, punten = lijst.reduce((s,r)=>s+r.pts,0);
   const aandeel = stalAandeelLaag(lijst);
   const op = opvallers(lijst);
   const prom = promotieLijst();
   const fb = fokbonusLijst().filter(x=>x.max>0).slice(0,5);
-  const w = weetjes();
-  let h = `<div class="filters">${periodeKeuze()}</div>
+  const w = weetjes(filterEigenaar(alle));
+  let h = `<div class="filters">${eigenaarKeuze()}${periodeKeuze()}</div>
   <section class="stats">
     <div class="stat"><b>${fmt(lijst.length)}</b><span>starts</span></div>
     <div class="stat"><b>${fmt(punten)}</b><span>winstpunten</span></div>
@@ -453,7 +465,7 @@ function toonOverzicht(){
   </section>`;
   h += `<section class="kaart"><h2>Krijgt vaak de laagste punten</h2>
     <p class="uitleg">Laagste punten: Western 10 (of 0), Engels 1 (of 0). Een paard staat hier bij 2× of vaker, of bij de helft van zijn starts of meer.</p>`;
-  h += op.length ? op.map(x=>{ const a=aandeel[x.disc]; return `<div class="rij"><span><b>${esc(naamWeergave(x.paard))}</b> · ${esc(x.disc)}</span><span style="white-space:nowrap"><span class="rood-t">${x.laag} van ${x.n}</span> <span class="klein">· stal ${fmt(100*a.laag/a.n)}%</span></span></div>`; }).join('')
+  h += op.length ? op.map(x=>{ const a=aandeel[x.disc]; return `<div class="rij"><span><b>${esc(naamWeergave(x.paard))}</b>${verzorgLabel(x.paard)} · ${esc(x.disc)}</span><span style="white-space:nowrap"><span class="rood-t">${x.laag} van ${x.n}</span> <span class="klein">· stal ${fmt(100*a.laag/a.n)}%</span></span></div>`; }).join('')
     : `<p class="leeg">Geen paarden die opvallen in deze periode.</p>`;
   h += `</section>`;
   if(data.stal){
@@ -482,11 +494,11 @@ function toonUitslagen(){
   const alle = alleRaces();
   if(!alle.length) return geenData();
   const ins = data.instellingen;
-  const lijst = filterGroep(inPeriode(alle));
-  const aandeel = stalAandeelLaag(inPeriode(alle));
+  const lijst = filterEigenaar(filterGroep(inPeriode(alle)));
+  const aandeel = stalAandeelLaag(filterEigenaar(inPeriode(alle)));
   let h = `<div class="segment"><button data-weergave="paard" class="${ins.weergave==='paard'?'actief':''}">Per paard</button><button data-weergave="discipline" class="${ins.weergave==='discipline'?'actief':''}">Per discipline</button></div>`;
   if(ins.weergave==='paard'){
-    h += `<div class="filters">${groepKeuze()}${periodeKeuze()}</div>`;
+    h += `<div class="filters">${eigenaarKeuze()}${groepKeuze()}${periodeKeuze()}</div>`;
     const per = {};
     for(const r of lijst) (per[r.paard] ||= []).push(r);
     const namen = Object.keys(per).sort((a,b)=>naamWeergave(a).localeCompare(naamWeergave(b)));
@@ -495,7 +507,7 @@ function toonUitslagen(){
       const rs = per[n], pts = rs.reduce((s,r)=>s+r.pts,0);
       const perDisc = {};
       for(const r of rs) (perDisc[r.disc] ||= []).push(r);
-      h += `<article class="kaart"><div class="kop"><h2>${esc(naamWeergave(n))}</h2><span class="klein">${rs.length} starts · ${fmt(pts)} pt</span></div>`;
+      h += `<article class="kaart"><div class="kop"><h2>${esc(naamWeergave(n))}${verzorgLabel(n)}</h2><span class="klein">${rs.length} starts · ${fmt(pts)} pt</span></div>`;
       for(const disc of Object.keys(DISC)){
         const d = perDisc[disc]; if(!d) continue;
         const l = d.filter(isLaag).length, op = valtOp(d.length,l);
@@ -505,17 +517,17 @@ function toonUitslagen(){
     }
   } else {
     const disc = ins.discipline in DISC ? ins.discipline : 'Reining';
-    h += `<div class="filters"><label class="veld"><span>Discipline</span><select data-instelling="discipline">${Object.keys(DISC).map(d=>`<option${d===disc?' selected':''}>${d}</option>`).join('')}</select></label>${groepKeuze()}${periodeKeuze()}</div>`;
+    h += `<div class="filters"><label class="veld"><span>Discipline</span><select data-instelling="discipline">${Object.keys(DISC).map(d=>`<option${d===disc?' selected':''}>${d}</option>`).join('')}</select></label>${eigenaarKeuze()}${groepKeuze()}${periodeKeuze()}</div>`;
     const rs = lijst.filter(r=>r.disc===disc);
     const a = aandeel[disc];
-    h += `<div class="kaart weetjes" style="flex-direction:row;justify-content:space-between;font-size:14px"><span>Hele stal · ${a?a.n:0} starts</span><b>${a?a.laag:0} laag${a&&a.n?` (${fmt(100*a.laag/a.n)}%)`:''}</b></div>`;
+    h += `<div class="kaart weetjes" style="flex-direction:row;justify-content:space-between;font-size:14px"><span>${({alle:'Alle paarden',eigen:'Eigen stal',verzorg:'Alle verzorgpaarden'})[data.stal?(ins.eigenaar||'alle'):'alle']} · ${a?a.n:0} starts</span><b>${a?a.laag:0} laag${a&&a.n?` (${fmt(100*a.laag/a.n)}%)`:''}</b></div>`;
     const per = {};
     for(const r of rs) (per[r.paard] ||= []).push(r);
     const namen = Object.keys(per).sort((x,y)=>{ const lx=per[x].filter(isLaag).length, ly=per[y].filter(isLaag).length; return ly-lx || ly/per[y].length-lx/per[x].length || naamWeergave(x).localeCompare(naamWeergave(y)); });
     if(!namen.length) h += `<p class="leeg">Geen ${esc(disc)}-uitslagen in deze periode.</p>`;
     for(const n of namen){
       const d = per[n], l = d.filter(isLaag).length, op = valtOp(d.length,l);
-      h += `<article class="kaart" style="gap:8px"><div class="kop"><h3>${esc(naamWeergave(n))}</h3><span class="${op?'rood-t':'klein'}" style="font-size:12px">${l} van ${d.length} laag</span></div><div class="chips">${d.map(chip).join('')}</div></article>`;
+      h += `<article class="kaart" style="gap:8px"><div class="kop"><h3>${esc(naamWeergave(n))}${verzorgLabel(n)}</h3><span class="${op?'rood-t':'klein'}" style="font-size:12px">${l} van ${d.length} laag</span></div><div class="chips">${d.map(chip).join('')}</div></article>`;
     }
   }
   return h;

@@ -9,7 +9,7 @@ Een losse webapp voor Horse Nation. Je plakt je wedstrijdpagina en Mijn stal, en
 - hoeveel starts en dagen een paard nog nodig heeft tot de fokbonus
 - weetjes: hoeveel starts je gemiddeld per dag rijdt en wat een start oplevert
 
-Versie: 2026-12-18b
+Versie: 2026-12-19a
 
 ## Zo gebruik je hem
 
@@ -20,6 +20,12 @@ Versie: 2026-12-18b
 5. Kies onder "Wat doet elke groep?" per groep: Western fokbonus, Engels fokbonus, Wedstrijdteam of Niet meetellen. De app raadt dit zelf al aan de hand van de groepsnaam.
 
 Plak elke dag (of vaker) opnieuw. Uitslagen die al bewaard zijn worden nooit dubbel geteld.
+
+## Eigen paarden en verzorgpaarden
+
+Alles wat in **Mijn stal** staat, telt als eigen paard. Een paard dat wel in je wedstrijduitslagen staat maar niet in je stal, is een verzorgpaard van iemand anders en krijgt het label *verzorgpaard*.
+
+Bij Overzicht en Uitslagen kies je bij **Paarden**: Alle paarden, Eigen stal of Verzorgpaarden. Alle cijfers, ook het vergelijkingspercentage en de weetjes, gaan dan alleen over die paarden. Plak Mijn stal opnieuw als er paarden bij komen of weggaan.
 
 ## Stalnamen
 
