@@ -9,7 +9,7 @@ Een losse webapp voor Horse Nation. Je plakt je wedstrijdpagina en Mijn stal, en
 - hoeveel starts en dagen een paard nog nodig heeft tot de fokbonus
 - weetjes: hoeveel starts je gemiddeld per dag rijdt en wat een start oplevert
 
-Versie: 2026-12-19a
+Versie: 2026-12-19b
 
 ## Zo gebruik je hem
 
@@ -66,4 +66,5 @@ Gebaseerd op de wedstrijduitleg van Horse Nation:
 - **Fokbonus:** Western = Reining, Trail en Western Pleasure op L1. Engels = Dressuur M1, Springen ZZ, Cross-Country Z (aan te passen bij Instellingen).
 - **Starts nodig:** met de punten die het paard op zijn huidige niveau al heeft (uit Mijn stal) en het gemiddelde van het paard in de laatste 7 dagen. Western rekent met het gemiddelde over alle drie de westerndisciplines, Engels per discipline. Zonder eigen uitslagen: stalgemiddelde, anders 20 (Western) of 2 (Engels).
 - **Dagen:** de traagste discipline ÷ het aantal starts per dag dat je kiest (1–4), naar boven afgerond. Een paard mag per discipline maximaal 4× per kalenderdag starten.
+- **Percentages:** laag-percentage per paard naast de stal, puntenverdeling per discipline (stal en per paard), schone rondes bij Springen en Cross-Country, podiumpercentage per paard, en hoeveel procent van de 4 starts per dag je benut.
 - **Weetjes:** de oudste dag in je gegevens telt niet mee, omdat die bij de eerste keer plakken maar half bekend is.

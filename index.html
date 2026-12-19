@@ -89,7 +89,7 @@
    Wedstrijdwijzer – Horse Nation
    Versie 2026-12-18a
    ============================================================ */
-const VERSIE = '2026-12-19a';
+const VERSIE = '2026-12-19b';
 
 // Vul hier de App key van je Dropbox-app in (zie README). Spelers kunnen hem ook bij Instellingen invullen.
 const DROPBOX_APP_KEY = '';
@@ -324,6 +324,17 @@ function eigenaarKeuze(){
   return `<label class="veld"><span>Paarden</span><select data-instelling="eigenaar">${[['alle','Alle paarden'],['eigen','Eigen stal'],['verzorg','Verzorgpaarden']].map(([k,t])=>`<option value="${k}"${e===k?' selected':''}>${t}</option>`).join('')}</select></label>`;
 }
 const verzorgLabel = raw => (data.stal && !isEigen(raw)) ? ` <span class="klein" style="font-weight:400;background:var(--groen-licht);border-radius:6px;padding:1px 6px">verzorgpaard</span>` : '';
+const pct = (a,b) => b ? Math.round(100*a/b) : 0;
+const PUNTEN_TREDEN = {'Reining':[30,20,10,0],'Trail':[30,20,10,0],'Western Pleasure':[30,20,10,0],'Dressuur':[3,2,1,0],'Springen':[2,1,0],'Cross-Country':[2,1,0]};
+const isSchoon = r => /schoon/i.test(r.resultaat);
+// Puntenverdeling: welk deel van de starts kreeg 30, 20, 10 ... punten (treden die niet voorkomen worden weggelaten, behalve als het de enige is)
+function verdeling(rs, disc){
+  if(!rs.length) return '';
+  const delen = PUNTEN_TREDEN[disc].map(t=>[t, rs.filter(r=>r.pts===t).length]).filter(([,n])=>n>0);
+  let tekst = delen.map(([t,n])=>`<span${DISC[disc].laag.includes(t)?' class="rood-t" style="font-weight:500"':''}>${t} pt ${pct(n,rs.length)}%</span>`).join(' · ');
+  if(disc==='Springen'||disc==='Cross-Country') tekst += ` · schoon ${pct(rs.filter(isSchoon).length, rs.length)}%`;
+  return tekst;
+}
 function filterGroep(lijst){
   const g = data.instellingen.groepFilter;
   if(!g || g==='alle') return lijst;
@@ -424,7 +435,10 @@ function weetjes(alle){
   for(const r of lijst){ const v=verdien[r.paard]||(verdien[r.paard]={n:0,prijs:0}); v.n++; v.prijs+=r.prijs; }
   const top = Object.entries(verdien).filter(([,v])=>v.n>=2).map(([k,v])=>({paard:k, perStart:v.prijs/v.n})).sort((a,b)=>b.perStart-a.perStart).slice(0,3);
   const totaalPrijs = lijst.reduce((s,r)=>s+r.prijs,0);
-  return {startsPerDag:gem(telling), dagen:dagen.size, perStart: totaalPrijs/lijst.length, top};
+  const pod = {};
+  for(const r of lijst){ const v=pod[r.paard]||(pod[r.paard]={n:0,p:0}); v.n++; if(r.plek<=3) v.p++; }
+  const podium = Object.entries(pod).filter(([,v])=>v.n>=3).map(([k,v])=>({paard:k, pct:pct(v.p,v.n), n:v.n})).sort((a,b)=>b.pct-a.pct||b.n-a.n).slice(0,3);
+  return {startsPerDag:gem(telling), dagen:dagen.size, perStart: totaalPrijs/lijst.length, top, podium};
 }
 
 /* ============================================================
@@ -465,7 +479,7 @@ function toonOverzicht(){
   </section>`;
   h += `<section class="kaart"><h2>Krijgt vaak de laagste punten</h2>
     <p class="uitleg">Laagste punten: Western 10 (of 0), Engels 1 (of 0). Een paard staat hier bij 2× of vaker, of bij de helft van zijn starts of meer.</p>`;
-  h += op.length ? op.map(x=>{ const a=aandeel[x.disc]; return `<div class="rij"><span><b>${esc(naamWeergave(x.paard))}</b>${verzorgLabel(x.paard)} · ${esc(x.disc)}</span><span style="white-space:nowrap"><span class="rood-t">${x.laag} van ${x.n}</span> <span class="klein">· stal ${fmt(100*a.laag/a.n)}%</span></span></div>`; }).join('')
+  h += op.length ? op.map(x=>{ const a=aandeel[x.disc]; return `<div class="rij"><span><b>${esc(naamWeergave(x.paard))}</b>${verzorgLabel(x.paard)} · ${esc(x.disc)}</span><span style="white-space:nowrap"><span class="rood-t">${x.laag} van ${x.n} (${pct(x.laag,x.n)}%)</span> <span class="klein">· stal ${pct(a.laag,a.n)}%</span></span></div>`; }).join('')
     : `<p class="leeg">Geen paarden die opvallen in deze periode.</p>`;
   h += `</section>`;
   if(data.stal){
@@ -482,9 +496,11 @@ function toonOverzicht(){
   }
   if(w){
     h += `<section class="kaart weetjes"><h2>Weetjes</h2>
-      <p>Je rijdt gemiddeld <b>${fmt(w.startsPerDag,1)} starts</b> per paard per discipline per dag. <span class="klein">(${w.dagen} ${w.dagen===1?'dag':'dagen'} gemeten · het maximum is ${MAX_PER_DAG})</span></p>
+      <p>Je rijdt gemiddeld <b>${fmt(w.startsPerDag,1)} starts</b> per paard per discipline per dag. <span class="klein">(${w.dagen} ${w.dagen===1?'dag':'dagen'} gemeten)</span></p>
+      <p>Dat is <b>${pct(w.startsPerDag, MAX_PER_DAG)}%</b> van het maximum van ${MAX_PER_DAG} starts per dag.</p>
       <p>Een start levert je stal gemiddeld <b>Ħ ${fmt(w.perStart)}</b> op.</p>
       ${w.top.length?`<p>Beste verdiener per start: <b>${esc(naamWeergave(w.top[0].paard))}</b>, Ħ ${fmt(w.top[0].perStart)}${w.top.length>1?` <span class="klein">· daarna ${w.top.slice(1).map(t=>`${esc(naamWeergave(t.paard))} Ħ ${fmt(t.perStart)}`).join(' en ')}</span>`:''}</p>`:''}
+      ${w.podium.length?`<p>Vaakst op het podium: <b>${esc(naamWeergave(w.podium[0].paard))}</b>, ${w.podium[0].pct}%${w.podium.length>1?` <span class="klein">· daarna ${w.podium.slice(1).map(t=>`${esc(naamWeergave(t.paard))} ${t.pct}%`).join(' en ')}</span>`:''} <span class="klein">(min. 3 starts)</span></p>`:''}
     </section>`;
   }
   return h;
@@ -507,11 +523,11 @@ function toonUitslagen(){
       const rs = per[n], pts = rs.reduce((s,r)=>s+r.pts,0);
       const perDisc = {};
       for(const r of rs) (perDisc[r.disc] ||= []).push(r);
-      h += `<article class="kaart"><div class="kop"><h2>${esc(naamWeergave(n))}${verzorgLabel(n)}</h2><span class="klein">${rs.length} starts · ${fmt(pts)} pt</span></div>`;
+      h += `<article class="kaart"><div class="kop"><h2>${esc(naamWeergave(n))}${verzorgLabel(n)}</h2><span class="klein">${rs.length} starts · ${fmt(pts)} pt · podium ${pct(rs.filter(r=>r.plek<=3).length, rs.length)}%</span></div>`;
       for(const disc of Object.keys(DISC)){
         const d = perDisc[disc]; if(!d) continue;
         const l = d.filter(isLaag).length, op = valtOp(d.length,l);
-        h += `<div class="disc"><span>${esc(disc)}${op?` <span class="rood-t" style="font-weight:400">· ${l} van ${d.length} laag</span>`:''}</span><div class="chips">${d.map(chip).join('')}</div></div>`;
+        h += `<div class="disc"><span>${esc(disc)}${op?` <span class="rood-t" style="font-weight:400">· ${l} van ${d.length} laag (${pct(l,d.length)}%)</span>`:''}</span><div class="chips">${d.map(chip).join('')}</div><span class="klein">${verdeling(d,disc)}</span></div>`;
       }
       h += `</article>`;
     }
@@ -520,14 +536,16 @@ function toonUitslagen(){
     h += `<div class="filters"><label class="veld"><span>Discipline</span><select data-instelling="discipline">${Object.keys(DISC).map(d=>`<option${d===disc?' selected':''}>${d}</option>`).join('')}</select></label>${eigenaarKeuze()}${groepKeuze()}${periodeKeuze()}</div>`;
     const rs = lijst.filter(r=>r.disc===disc);
     const a = aandeel[disc];
-    h += `<div class="kaart weetjes" style="flex-direction:row;justify-content:space-between;font-size:14px"><span>${({alle:'Alle paarden',eigen:'Eigen stal',verzorg:'Alle verzorgpaarden'})[data.stal?(ins.eigenaar||'alle'):'alle']} · ${a?a.n:0} starts</span><b>${a?a.laag:0} laag${a&&a.n?` (${fmt(100*a.laag/a.n)}%)`:''}</b></div>`;
+    const stalRs = filterEigenaar(inPeriode(alle)).filter(r=>r.disc===disc);
+    h += `<div class="kaart weetjes" style="flex-direction:row;justify-content:space-between;font-size:14px"><span>${({alle:'Alle paarden',eigen:'Eigen stal',verzorg:'Alle verzorgpaarden'})[data.stal?(ins.eigenaar||'alle'):'alle']} · ${a?a.n:0} starts</span><b>${a?a.laag:0} laag${a&&a.n?` (${pct(a.laag,a.n)}%)`:''}</b></div>`;
+    if(stalRs.length) h += `<p class="klein" style="margin:-6px 2px 0">Puntenverdeling: ${verdeling(stalRs,disc)}</p>`;
     const per = {};
     for(const r of rs) (per[r.paard] ||= []).push(r);
     const namen = Object.keys(per).sort((x,y)=>{ const lx=per[x].filter(isLaag).length, ly=per[y].filter(isLaag).length; return ly-lx || ly/per[y].length-lx/per[x].length || naamWeergave(x).localeCompare(naamWeergave(y)); });
     if(!namen.length) h += `<p class="leeg">Geen ${esc(disc)}-uitslagen in deze periode.</p>`;
     for(const n of namen){
       const d = per[n], l = d.filter(isLaag).length, op = valtOp(d.length,l);
-      h += `<article class="kaart" style="gap:8px"><div class="kop"><h3>${esc(naamWeergave(n))}${verzorgLabel(n)}</h3><span class="${op?'rood-t':'klein'}" style="font-size:12px">${l} van ${d.length} laag</span></div><div class="chips">${d.map(chip).join('')}</div></article>`;
+      h += `<article class="kaart" style="gap:8px"><div class="kop"><h3>${esc(naamWeergave(n))}${verzorgLabel(n)}</h3><span class="${op?'rood-t':'klein'}" style="font-size:12px">${l} van ${d.length} laag (${pct(l,d.length)}%)</span></div><div class="chips">${d.map(chip).join('')}</div><span class="klein">${verdeling(d,disc)}</span></article>`;
     }
   }
   return h;
